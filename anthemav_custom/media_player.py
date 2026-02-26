@@ -13,12 +13,13 @@ from homeassistant.components.media_player import (
     MediaPlayerState,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_MAC, CONF_NAME
+from homeassistant.const import CONF_MAC
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import AnthemAVEntity
-from .const import CONF_MODEL, DOMAIN
+from .const import CONF_MODEL, DOMAIN, MANUFACTURER
 
 VOLUME_STEP = 0.01
 
@@ -28,22 +29,27 @@ _LOGGER = logging.getLogger(__name__)
 async def async_setup_entry(
     hass: HomeAssistant,
     config_entry: ConfigEntry,
-    async_add_entities: AddEntitiesCallback,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up entry."""
-    name = config_entry.data[CONF_NAME]
+    name = config_entry.title
     mac_address = config_entry.data[CONF_MAC]
     model = config_entry.data[CONF_MODEL]
 
-    avr: Connection = hass.data[DOMAIN][config_entry.entry_id]
+    avr_connection: Connection = config_entry.runtime_data
 
-    _LOGGER.debug("Connection data dump: %s", avr.dump_conndata)
+    _LOGGER.debug("Connection data dump: %s", avr_connection.dump_conndata)
 
     async_add_entities(
         AnthemAVR(
-            avr.protocol, name, mac_address, model, zone_number, config_entry.entry_id
+            avr_connection.protocol,
+            name,
+            mac_address,
+            model,
+            zone_number,
+            config_entry.entry_id,
         )
-        for zone_number in avr.protocol.zones
+        for zone_number in avr_connection.protocol.zones
     )
 
 
@@ -60,6 +66,7 @@ class AnthemAVR(AnthemAVEntity, MediaPlayerEntity):
         | MediaPlayerEntityFeature.TURN_OFF
         | MediaPlayerEntityFeature.SELECT_SOURCE
     )
+    _attr_volume_step = VOLUME_STEP
 
     def __init__(
         self,
@@ -76,11 +83,26 @@ class AnthemAVR(AnthemAVEntity, MediaPlayerEntity):
         self._entry_id = entry_id
         self._zone_number = zone_number
         self._zone = avr.zones[zone_number]
+
         if zone_number > 1:
             self._attr_name = f"zone {zone_number}"
-            self._attr_unique_id = f"{mac_address}_{zone_number}"
+            unique_id = f"{mac_address}_{zone_number}"
+            self._attr_unique_id = unique_id
+            self._attr_device_info = DeviceInfo(
+                identifiers={(DOMAIN, unique_id)},
+                name=self._attr_name,
+                manufacturer=MANUFACTURER,
+                model=model,
+                via_device=(DOMAIN, mac_address),
+            )
         else:
             self._attr_unique_id = mac_address
+            self._attr_device_info = DeviceInfo(
+                identifiers={(DOMAIN, mac_address)},
+                name=name,
+                manufacturer=MANUFACTURER,
+                model=model,
+            )
 
         self._support_sound_mode = zone_number == 1 and avr.support_audio_listening_mode
 

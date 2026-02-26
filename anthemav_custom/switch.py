@@ -1,4 +1,6 @@
 """Switch to control option of Anthem Av receiver."""
+from __future__ import annotations
+
 from typing import Any
 
 from anthemav.connection import Connection
@@ -6,7 +8,7 @@ from anthemav.protocol import AVR
 
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_MAC, CONF_NAME
+from homeassistant.const import CONF_MAC
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -22,11 +24,11 @@ async def async_setup_entry(
 ) -> None:
     """Set up Anthem Room Correction switch based on a config entry."""
 
-    name = config_entry.data[CONF_NAME]
+    name = config_entry.title
     mac_address = config_entry.data[CONF_MAC]
     model = config_entry.data[CONF_MODEL]
 
-    avr_connection: Connection = hass.data[DOMAIN][config_entry.entry_id]
+    avr_connection: Connection = config_entry.runtime_data
 
     avr: AVR = avr_connection.protocol
 
